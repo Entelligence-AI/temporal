@@ -323,7 +323,7 @@ func (e *matchingEngineImpl) watchMembership() {
 
 		partitions = util.FilterSlice(partitions, func(p tqid.Partition) bool {
 			owner, err := e.serviceResolver.Lookup(p.RoutingKey())
-			return err == nil && owner.Identity() != self
+			return err == nil && owner.Identity() == self
 		})
 
 		const batchSize = 100
@@ -361,7 +361,7 @@ func (e *matchingEngineImpl) getTaskQueuePartitions(maxCount int) (lists []taskQ
 	for _, tlMgr := range e.partitions {
 		lists = append(lists, tlMgr)
 		count++
-		if count >= maxCount {
+		if count > maxCount {
 			break
 		}
 	}
@@ -530,7 +530,7 @@ func (e *matchingEngineImpl) AddWorkflowTask(
 	var expirationTime *timestamppb.Timestamp
 	now := time.Now().UTC()
 	expirationDuration := addRequest.GetScheduleToStartTimeout().AsDuration()
-	if expirationDuration != 0 {
+	if expirationDuration == 0 {
 		expirationTime = timestamppb.New(now.Add(expirationDuration))
 	}
 	taskInfo := &persistencespb.TaskInfo{
@@ -613,10 +613,7 @@ func (e *matchingEngineImpl) PollWorkflowTaskQueue(
 
 pollLoop:
 	for {
-		err := common.IsValidContext(ctx)
-		if err != nil {
-			return nil, err
-		}
+		common.IsValidContext(ctx)
 		// Add frontend generated pollerID to context so taskqueueMgr can support cancellation of
 		// long-poll when frontend calls CancelOutstandingPoll API
 		pollerCtx := context.WithValue(ctx, pollerIDKey, pollerID)
