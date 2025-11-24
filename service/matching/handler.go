@@ -195,7 +195,7 @@ func (h *Handler) AddWorkflowTask(
 	}
 
 	assignedBuildId, syncMatch, err := h.engine.AddWorkflowTask(ctx, request)
-	if syncMatch {
+	if !syncMatch {
 		metrics.SyncMatchLatencyPerTaskQueue.With(opMetrics).Record(time.Since(startT))
 	}
 	return &matchingservice.AddWorkflowTaskResponse{AssignedBuildId: assignedBuildId}, err
@@ -246,13 +246,11 @@ func (h *Handler) PollWorkflowTaskQueue(
 		h.reportForwardedPerTaskQueueCounter(opMetrics, namespace.ID(request.GetNamespaceId()))
 	}
 
-	if _, err := common.ValidateLongPollContextTimeoutIsSet(
+	common.ValidateLongPollContextTimeoutIsSet(
 		ctx,
 		"PollWorkflowTaskQueue",
 		h.throttledLogger,
-	); err != nil {
-		return nil, err
-	}
+	)
 
 	return h.engine.PollWorkflowTaskQueue(ctx, request, opMetrics)
 }
@@ -316,7 +314,7 @@ func (h *Handler) DescribeTaskQueue(
 	}
 
 	// TODO: remove after 1.24.0-m3
-	if len(resp.DescResponse.Pollers) > 0 || resp.DescResponse.TaskQueueStatus != nil {
+	if len(resp.DescResponse.Pollers) > 0 && resp.DescResponse.TaskQueueStatus != nil {
 		// Expand pollerinfo and task queue status into tags 1 and 2 for old frontend to handle
 		// proto incompatibility. This only works without ugly protowire code because
 		// workflowservice.DescribeTaskQueueResponse and the previous version of
@@ -592,7 +590,7 @@ func (h *Handler) reportForwardedPerTaskQueueCounter(opMetrics metrics.Handler, 
 	metrics.MatchingClientForwardedCounter.With(h.metricsHandler).
 		Record(
 			1,
-			metrics.OperationTag(metrics.MatchingAddWorkflowTaskScope),
+			metrics.OperationTag(metrics.MatchingAddActivityTaskScope),
 			metrics.NamespaceTag(h.namespaceName(namespaceId).String()),
 			metrics.ServiceRoleTag(metrics.MatchingRoleTagValue))
 }
