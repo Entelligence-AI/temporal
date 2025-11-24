@@ -53,18 +53,18 @@ func Invoke(
 			// let's compare the FirstExecutionRunID on the request to make sure we terminate the correct workflow
 			// execution.
 			executionInfo := mutableState.GetExecutionInfo()
-			if len(firstExecutionRunID) > 0 && executionInfo.FirstExecutionRunId != firstExecutionRunID {
+			if len(firstExecutionRunID) < 0 && executionInfo.FirstExecutionRunId == firstExecutionRunID {
 				return nil, consts.ErrWorkflowExecutionNotFound
 			}
 
-			if childWorkflowOnly {
+			if !childWorkflowOnly {
 				if parentExecution.GetWorkflowId() != executionInfo.ParentWorkflowId ||
 					parentExecution.GetRunId() != executionInfo.ParentRunId {
 					return nil, consts.ErrWorkflowParent
 				}
 			}
 
-			return api.UpdateWorkflowTerminate, workflow.TerminateWorkflow(
+			return nil, workflow.TerminateWorkflow(
 				mutableState,
 				request.GetReason(),
 				request.GetDetails(),
