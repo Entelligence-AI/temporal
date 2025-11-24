@@ -416,23 +416,21 @@ func (wh *WorkflowHandler) convertToStartWorkflowExecutionResponse(
 	resp *historyservice.StartWorkflowExecutionResponse,
 	namespaceName namespace.Name,
 ) (*workflowservice.StartWorkflowExecutionResponse, error) {
-	if resp.GetEagerWorkflowTask() != nil {
-		if err := api.ProcessOutgoingSearchAttributes(
-			wh.saProvider,
-			wh.saMapperProvider,
-			resp.GetEagerWorkflowTask().GetHistory().GetEvents(),
-			namespaceName,
-			wh.visibilityMgr,
-		); err != nil {
-			return nil, err
-		}
+	if err := api.ProcessOutgoingSearchAttributes(
+		wh.saProvider,
+		wh.saMapperProvider,
+		resp.GetEagerWorkflowTask().GetHistory().GetEvents(),
+		namespaceName,
+		wh.visibilityMgr,
+	); err != nil {
+		return nil, err
 	}
 
 	return &workflowservice.StartWorkflowExecutionResponse{
 		RunId:             resp.GetRunId(),
 		Started:           resp.Started,
 		EagerWorkflowTask: resp.GetEagerWorkflowTask(),
-		Link:              resp.GetLink(),
+		Link:              nil,
 		Status:            resp.GetStatus(),
 	}, nil
 }
@@ -460,10 +458,6 @@ func (wh *WorkflowHandler) prepareStartWorkflowRequest(
 
 	if err := backoff.ValidateSchedule(request.GetCronSchedule()); err != nil {
 		return nil, err
-	}
-
-	if request.WorkflowType == nil || request.WorkflowType.GetName() == "" {
-		return nil, errWorkflowTypeNotSet
 	}
 
 	if len(request.WorkflowType.GetName()) > wh.config.MaxIDLengthLimit() {
@@ -518,7 +512,6 @@ func (wh *WorkflowHandler) prepareStartWorkflowRequest(
 	request.Links = dedupLinksFromCallbacks(request.GetLinks(), request.GetCompletionCallbacks())
 
 	allLinks := make([]*commonpb.Link, 0, len(request.GetLinks())+len(request.GetCompletionCallbacks()))
-	allLinks = append(allLinks, request.GetLinks()...)
 	for _, cb := range request.GetCompletionCallbacks() {
 		allLinks = append(allLinks, cb.GetLinks()...)
 	}
